@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=4">
+<link rel="stylesheet" href="/assets/site.css?v=5">
 </head>
 <body>
 <a class="skip" href="#signup">Skip to the signup form</a>
@@ -59,22 +59,22 @@
       </div>
 
       <div class="hero-copy">
-        <p class="eyebrow rise">Fine Print Eagle · Short animated money stories</p>
+        <p class="eyebrow rise">Short animated money stories</p>
         <h1 id="hero-title" class="rise d1">The fine print was written by someone who hoped you&rsquo;d <em>skip it.</em></h1>
         <p class="lede rise d2">The Eagle reads it for you. Credit cards, loans, fees, subscriptions, and the quiet math behind them. One real story per video, with the dates and the numbers, in under two minutes.</p>
       </div>
 
-      <form id="signup" class="card rise" data-track-signup action="https://app.kit.com/forms/10162198/subscriptions" method="post" aria-labelledby="signup-title">
+      <form id="signup" class="card" data-track-signup action="https://app.kit.com/forms/10162198/subscriptions" method="post" aria-labelledby="signup-title">
         <div class="card-ask">
           <p class="eyebrow">Free guide</p>
           <h2 id="signup-title">The Fine Print Checklist <small>7 money traps they hope you skip</small></h2>
-          <p class="what">Two pages. For each trap: the line they hid, how it works, and the one thing to do about it. Print it and keep it near your bills.</p>
+          <p class="what">Two pages on credit cards, loans, subscriptions and bank fees. For each trap: the line they hid, how it works, and the one thing to do about it.</p>
           <label class="field" for="email">
             <span>Your email</span>
-            <input id="email" type="email" name="email_address" placeholder="you@example.com" autocomplete="email" inputmode="email" required aria-describedby="signup-error">
+            <input id="email" type="email" name="email_address" placeholder="you@example.com" autocomplete="email" inputmode="email" enterkeyhint="send" required aria-describedby="signup-error">
           </label>
-          <button class="btn btn-ink" type="submit">Send me the checklist</button>
           <p class="form-error" id="signup-error" role="alert"></p>
+          <button class="btn btn-ink" type="submit">Send me the checklist</button>
           <p class="fine">Free. Confirm your address and the checklist arrives, then one short email a week. Unsubscribe any time. <a href="/privacy/">Privacy</a>.</p>
         </div>
         <div class="card-done" id="signup-done" aria-live="polite"></div>
@@ -137,9 +137,9 @@
   <section id="watch" class="band" aria-labelledby="watch-title">
     <div class="wrap video-grid">
       <div class="video-copy">
-        <p class="eyebrow">Latest video</p>
+        <p class="eyebrow">Episode 1</p>
         <h2 id="watch-title">The minimum payment was designed so you never finish.</h2>
-        <p class="lede">Episode 1. Who shrank the minimum from 5% to 2%, what the regulators said in 2003, and what that did to a $3,000 balance. Under two minutes, with the dates.</p>
+        <p class="lede">Who shrank the minimum from 5% to 2%, what the regulators said in 2003, and what that did to a $3,000 balance. Under two minutes, with the dates.</p>
         <div class="actions">
           <a class="btn btn-ghost" href="https://www.youtube.com/@FinePrintEagle?sub_confirmation=1" rel="noopener" data-track="subscribe_youtube">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg>
@@ -181,7 +181,7 @@
       <div>
         <p class="eyebrow">About</p>
         <h2 id="about-title">Who is the Eagle?</h2>
-        <p style="margin-top:12px">Fine Print Eagle is an animated channel about the money rules nobody explains. Every video takes one real story, with its dates and its numbers, and ends the same way. New videos four times a week. One short email every Tuesday.</p>
+        <p style="margin-top:12px">Fine Print Eagle is an animated channel about the money rules nobody explains. Every video takes one real story, with its dates and its numbers, and ends the same way. New money stories every week. One short email every Tuesday.</p>
         <p>Original character and scripts. Artwork and animation are made with AI tools, then edited and reviewed for every video. Education, not financial advice.</p>
         <p class="contact" style="margin:0">Press and sponsors: <a href="mailto:eagle@fineprinteagle.com">eagle@fineprinteagle.com</a></p>
       </div>
@@ -208,6 +208,6 @@
 </footer>
 <script src="/assets/config.js" defer></script>
 <script src="/assets/track.js" defer></script>
-<script src="/assets/signup.js" defer></script>
+<script src="/assets/signup.js?v=2" defer></script>
 </body>
 </html>

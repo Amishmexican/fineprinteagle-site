@@ -35,7 +35,7 @@
   function showError(badAddress) {
     errorBox.textContent = "";
     if (badAddress) {
-      errorBox.textContent = "That email address didn’t go through. Check it and try again.";
+      errorBox.textContent = "That email address doesn’t look right. Check for a typo or try another one.";
       input.setAttribute("aria-invalid", "true");
       input.focus();
       return;
@@ -43,21 +43,31 @@
     var mail = document.createElement("a");
     mail.href = "mailto:eagle@fineprinteagle.com";
     mail.textContent = "eagle@fineprinteagle.com";
-    errorBox.appendChild(document.createTextNode("Something went wrong. Try again, or email "));
+    errorBox.appendChild(document.createTextNode("Couldn’t send that. Check your connection and try again, or email "));
     errorBox.appendChild(mail);
     errorBox.appendChild(document.createTextNode("."));
   }
 
-  function showSuccess() {
+  function showSuccess(address) {
     var h = document.createElement("h2");
     h.id = "signup-done-title";
     h.tabIndex = -1;
     h.textContent = "Check your inbox.";
     var p = document.createElement("p");
-    p.textContent = "The checklist is in an email from Fine Print Eagle. Tap “Get the checklist” in it to confirm and download. Not there in two minutes? Look in Spam or Promotions.";
+    var who = document.createElement("strong");
+    who.textContent = address;
+    p.appendChild(document.createTextNode("The checklist is on its way to "));
+    p.appendChild(who);
+    p.appendChild(document.createTextNode(". Look for “Your Fine Print Checklist” from Fine Print Eagle and tap “Get the checklist” to confirm and download. Not there in two minutes? Look in Spam or Promotions."));
+    var again = document.createElement("button");
+    again.type = "button";
+    again.className = "card-again";
+    again.textContent = "Wrong address? Enter it again.";
+    again.addEventListener("click", showForm);
     ask.hidden = true;
     done.appendChild(h);
     done.appendChild(p);
+    done.appendChild(again);
     form.setAttribute("aria-labelledby", h.id);
     try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); }
     var r = form.getBoundingClientRect();
@@ -65,11 +75,31 @@
     if (window.fpeTrack) window.fpeTrack.event("click", "signup_success");
   }
 
+  // "Wrong address?": back to the form, typed address kept, cursor in the field.
+  function showForm() {
+    done.textContent = "";
+    ask.hidden = false;
+    form.setAttribute("aria-labelledby", "signup-title");
+    input.focus();
+  }
+
+  // Links to #signup (header, lower buttons, footer, skip link) go straight to the email field.
+  // scrollIntoView honours the card's scroll-margin-top, so the eagle's head stays in view on phones.
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var link = e.target && e.target.closest ? e.target.closest('a[href="#signup"]') : null;
+    if (!link || ask.hidden) return;
+    e.preventDefault();
+    try { input.focus({ preventScroll: true }); } catch (err) { input.focus(); }
+    form.scrollIntoView({ block: "start" });
+  });
+
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (busy) return;
     errorBox.textContent = "";
     input.removeAttribute("aria-invalid");
+    var address = input.value.trim();
     var body = new FormData(form);
     setBusy(true);
     var ctrl = window.AbortController ? new AbortController() : null;
@@ -84,7 +114,7 @@
       .then(function (r) {
         clearTimeout(timer);
         setBusy(false);
-        if (r.ok && r.data.status === "success") return showSuccess();
+        if (r.ok && r.data.status === "success") return showSuccess(address);
         var fields = (r.data.errors && r.data.errors.fields) || [];
         showError(fields.indexOf("email_address") !== -1);
       })
