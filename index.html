@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=2">
+<link rel="stylesheet" href="/assets/site.css?v=3">
 </head>
 <body>
 <a class="skip" href="#signup">Skip to the signup form</a>
@@ -64,7 +64,7 @@
         <p class="lede rise d2">The Eagle reads it for you. Credit cards, loans, fees, subscriptions, and the quiet math behind them. One real story per video, with the dates and the numbers, in under two minutes.</p>
       </div>
 
-      <form id="signup" class="card rise d3" data-track-signup action="https://app.kit.com/forms/10162198/subscriptions" method="post" aria-labelledby="signup-title">
+      <form id="signup" class="card rise" data-track-signup action="https://app.kit.com/forms/10162198/subscriptions" method="post" aria-labelledby="signup-title">
         <p class="eyebrow">Free guide</p>
         <h2 id="signup-title">The Fine Print Checklist <small>7 money traps they hope you skip</small></h2>
         <p class="what">Two pages. For each trap: the line they hid, how it works, and the one thing to do about it. Print it and keep it near your bills.</p>
@@ -73,7 +73,7 @@
           <input id="email" type="email" name="email_address" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
         </label>
         <button class="btn btn-ink" type="submit">Send me the checklist</button>
-        <p class="fine">Free. The checklist arrives after you confirm your address, then one email a week from the Eagle, under two minutes to read. Unsubscribe any time. We use your address only to send these and never sell it. <a href="/privacy/">Privacy</a>.</p>
+        <p class="fine">Free. Confirm your address and the checklist arrives, then one short email a week. Unsubscribe any time. <a href="/privacy/">Privacy</a>.</p>
       </form>
     </div>
   </section>
@@ -124,7 +124,7 @@
         <li class="trap trap-cta">
           <h3>Get all seven, with the fix for each</h3>
           <p>The number to pay, the call to make, the date to write down. Two pages, free.</p>
-          <a href="#signup" data-track="checklist_cta">Send me the checklist</a>
+          <a class="btn btn-ink" href="#signup" data-track="checklist_cta">Send me the checklist</a>
         </li>
       </ol>
     </div>
@@ -137,7 +137,7 @@
         <h2 id="watch-title">The minimum payment was designed so you never finish.</h2>
         <p class="lede">Episode 1. Who shrank the minimum from 5% to 2%, what the regulators said in 2003, and what that did to a $3,000 balance. Under two minutes, with the dates.</p>
         <div class="actions">
-          <a class="btn btn-gold" href="https://www.youtube.com/@FinePrintEagle?sub_confirmation=1" rel="noopener" data-track="subscribe_youtube">
+          <a class="btn btn-ghost" href="https://www.youtube.com/@FinePrintEagle?sub_confirmation=1" rel="noopener" data-track="subscribe_youtube">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.2 3.6-6.2 3.6z"/></svg>
             Subscribe on YouTube
           </a>
@@ -188,6 +188,7 @@
 <footer>
   <div class="wrap">
     <p class="mantra display">Read the fine print. Then fly.</p>
+    <a class="btn btn-gold footer-cta" href="#signup" data-track="footer_cta">Send me the checklist</a>
     <p class="legal">Education, not financial advice. Rules differ by state and by lender; read your own agreement.</p>
     <nav aria-label="Footer">
       <a href="/privacy/">Privacy policy</a>
@@ -195,7 +196,7 @@
       <a href="https://www.instagram.com/fineprinteagle/" rel="noopener" data-track="footer_instagram">Instagram</a>
       <a href="https://www.facebook.com/fine.print.eagle" rel="noopener" data-track="footer_facebook">Facebook</a>
       <a href="https://www.tiktok.com/@fineprinteagle" rel="noopener" data-track="footer_tiktok">TikTok</a>
-      <a href="/checklist/" data-track="footer_checklist">The Fine Print Checklist</a>
+      <a href="#signup" data-track="footer_checklist">The Fine Print Checklist</a>
       <a href="mailto:eagle@fineprinteagle.com">Contact</a>
     </nav>
     <p class="copy">&copy; 2026 Fine Print Eagle. All rights reserved.</p>
