@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Fine Print Checklist — Fine Print Eagle</title>
-<link rel="canonical" href="https://fine-print-eagle.kit.com/checklist">
+<link rel="canonical" href="https://fineprinteagle.com/">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1a110a">
 <meta property="og:type" content="website">
@@ -21,12 +21,11 @@
 <meta name="twitter:description" content="Free two-page guide from Fine Print Eagle, plus one two-minute email a week.">
 <meta name="twitter:image" content="https://fineprinteagle.com/assets/og-image.jpg">
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
-<!-- Count the visit first (source "checklist link" when nothing else says where it came from), then go to Kit. -->
-<script src="/assets/config.js"></script>
-<script>window.FPE_DEFAULT_SOURCE = "checklist link";</script>
-<script src="/assets/track.js"></script>
-<script>location.replace("https://fine-print-eagle.kit.com/checklist");</script>
-<noscript><meta http-equiv="refresh" content="0; url=https://fine-print-eagle.kit.com/checklist"></noscript>
+<!-- Go straight to the signup card on the home page. The visit is counted once, there, with source "checklist link"
+     (track.js reads ?src=). Nothing is counted on this page. A hash (#signup) and any other query (e.g. ?utm_source=)
+     on this address are not carried over, so every /checklist visit is labelled "checklist link". -->
+<script>location.replace("/?src=checklist%20link#signup");</script>
+<noscript><meta http-equiv="refresh" content="0; url=/?src=checklist%20link#signup"></noscript>
 <style>
   body{ margin:0; background:#1a110a; color:#f4e9d2; font-family:Charter,"Iowan Old Style",Georgia,serif; display:grid; place-items:center; min-height:100vh; padding:24px; text-align:center; }
   h1{ font-family:Impact,"Arial Narrow Bold",sans-serif; font-weight:400; text-transform:uppercase; letter-spacing:.02em; font-size:28px; margin:0 0 10px; }
@@ -37,7 +36,7 @@
 <body>
   <div>
     <h1>Taking you to the checklist</h1>
-    <p>If nothing happens, <a href="https://fine-print-eagle.kit.com/checklist">go to the signup page</a>.</p>
+    <p>If nothing happens, <a href="/?src=checklist%20link#signup">go to the signup page</a>.</p>
   </div>
 </body>
 </html>

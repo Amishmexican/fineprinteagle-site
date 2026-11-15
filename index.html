@@ -29,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=3">
+<link rel="stylesheet" href="/assets/site.css?v=4">
 </head>
 <body>
 <a class="skip" href="#signup">Skip to the signup form</a>
@@ -65,15 +65,19 @@
       </div>
 
       <form id="signup" class="card rise" data-track-signup action="https://app.kit.com/forms/10162198/subscriptions" method="post" aria-labelledby="signup-title">
-        <p class="eyebrow">Free guide</p>
-        <h2 id="signup-title">The Fine Print Checklist <small>7 money traps they hope you skip</small></h2>
-        <p class="what">Two pages. For each trap: the line they hid, how it works, and the one thing to do about it. Print it and keep it near your bills.</p>
-        <label class="field" for="email">
-          <span>Your email</span>
-          <input id="email" type="email" name="email_address" placeholder="you@example.com" autocomplete="email" inputmode="email" required>
-        </label>
-        <button class="btn btn-ink" type="submit">Send me the checklist</button>
-        <p class="fine">Free. Confirm your address and the checklist arrives, then one short email a week. Unsubscribe any time. <a href="/privacy/">Privacy</a>.</p>
+        <div class="card-ask">
+          <p class="eyebrow">Free guide</p>
+          <h2 id="signup-title">The Fine Print Checklist <small>7 money traps they hope you skip</small></h2>
+          <p class="what">Two pages. For each trap: the line they hid, how it works, and the one thing to do about it. Print it and keep it near your bills.</p>
+          <label class="field" for="email">
+            <span>Your email</span>
+            <input id="email" type="email" name="email_address" placeholder="you@example.com" autocomplete="email" inputmode="email" required aria-describedby="signup-error">
+          </label>
+          <button class="btn btn-ink" type="submit">Send me the checklist</button>
+          <p class="form-error" id="signup-error" role="alert"></p>
+          <p class="fine">Free. Confirm your address and the checklist arrives, then one short email a week. Unsubscribe any time. <a href="/privacy/">Privacy</a>.</p>
+        </div>
+        <div class="card-done" id="signup-done" aria-live="polite"></div>
       </form>
     </div>
   </section>
@@ -204,5 +208,6 @@
 </footer>
 <script src="/assets/config.js" defer></script>
 <script src="/assets/track.js" defer></script>
+<script src="/assets/signup.js" defer></script>
 </body>
 </html>

@@ -115,6 +115,14 @@ p{ margin:0 0 1em; }
 .field input:focus-visible{ outline:3px solid var(--gold); outline-offset:1px; border-color:var(--ink); }
 .fine{ font-size:14px; line-height:1.5; color:var(--ink-2); margin:14px 0 0; }
 .fine a{ color:var(--ink); }
+.btn:disabled{ cursor:progress; opacity:.8; }
+.form-error{ margin:12px 0 0; padding:2px 0 2px 12px; border-left:3px solid #a3361b; color:#7f2410; font-size:15px; line-height:1.45; font-weight:600; }
+.form-error:empty{ display:none; }
+.form-error a{ color:#7f2410; }
+.card-done:empty{ display:none; }
+.card-done h2{ outline:none; }
+.card-done p{ color:var(--ink-2); font-size:17px; line-height:1.55; margin:14px 0 4px; }
+.card{ scroll-margin-top:240px; }
 .fine a:hover{ color:#8a5f14; }
 
 /* Sections */
@@ -223,7 +231,7 @@ footer .copy{ color:var(--muted); font-size:14px; margin:18px 0 0; }
   .hero-copy{ grid-area:copy; text-align:left; padding-top:40px; position:sticky; top:24px; }
   .hero-copy .lede{ margin-left:0; }
   .hero-art{ grid-area:art; width:min(600px,118%); margin:-56px auto -150px; position:relative; z-index:0; }
-  .card{ grid-area:card; margin:0 auto; z-index:1; }
+  .card{ grid-area:card; margin:0 auto; z-index:1; scroll-margin-top:480px; }
   .traps{ grid-template-columns:repeat(4,1fr); gap:16px; }
   .trap{ grid-template-columns:1fr; padding:22px 22px 22px; }
   .trap .n{ grid-row:auto; font-size:44px; margin-bottom:12px; }
