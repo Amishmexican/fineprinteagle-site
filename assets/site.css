@@ -204,6 +204,11 @@ footer .copy{ color:var(--muted); font-size:14px; margin:18px 0 0; }
 .notfound .code{ font-family:var(--head); font-size:clamp(90px,24vw,160px); line-height:.85; color:var(--gold); }
 .notfound h1{ font-size:clamp(28px,6vw,44px); margin:10px 0 14px; }
 .notfound p{ color:var(--cream-2); max-width:30em; margin:0 auto 26px; }
+@media (max-width:480px){
+  .notfound{ padding-top:24px; }
+  .notfound img{ width:96px; height:96px; margin-bottom:16px; }
+  .notfound .code{ font-size:72px; }
+}
 
 /* Phones and tablets: signup card first, eagle peeking over it, slogan below */
 @media (max-width:959px){
