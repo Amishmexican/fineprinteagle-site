@@ -54,8 +54,12 @@
     h.tabIndex = -1;
     h.textContent = "Check your inbox.";
     var p = document.createElement("p");
+    // The address as text nodes, with a line-break chance before "@" and each "." for long addresses.
     var who = document.createElement("strong");
-    who.textContent = address;
+    address.split(/(?=[@.])/).forEach(function (part, i) {
+      if (i) who.appendChild(document.createElement("wbr"));
+      who.appendChild(document.createTextNode(part));
+    });
     p.appendChild(document.createTextNode("The checklist is on its way to "));
     p.appendChild(who);
     p.appendChild(document.createTextNode(". Look for “Your Fine Print Checklist” from Fine Print Eagle and tap “Get the checklist” to confirm and download. Not there in two minutes? Look in Spam or Promotions."));
