@@ -1,6 +1,5 @@
 User-agent: *
 Allow: /
-Disallow: /checklist/
 Disallow: /admin/
 Disallow: /yt/
 Disallow: /ig/
