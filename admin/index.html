@@ -7,13 +7,15 @@
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1a110a">
+<script>
+  // On the live site, start connecting to the data service (the address in assets/config.js) while the page loads:
+  // it saves a round trip before the first numbers. Local copies and test runs skip it.
+  if (location.hostname === "fineprinteagle.com") document.head.appendChild(Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://fineprinteagle-api.fineprinteagle.workers.dev", crossOrigin: "anonymous" }));
+</script>
 <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/site.css?v=8">
 <link rel="stylesheet" href="/assets/admin.css?v=3">
 </head>
 <body class="admin">
@@ -202,7 +204,7 @@
 </footer>
 
 <div id="tooltip" class="tooltip" hidden></div>
-<script src="/assets/config.js"></script>
-<script src="/assets/admin.js?v=3" defer></script>
+<script src="/assets/config.js" defer></script>
+<script src="/assets/admin.js?v=4" defer></script>
 </body>
 </html>

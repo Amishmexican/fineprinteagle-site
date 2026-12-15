@@ -26,10 +26,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/favicon-192.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/site.css?v=7">
+<link rel="stylesheet" href="/assets/site.css?v=8">
 </head>
 <body>
 <a class="skip" href="#signup">Skip to the signup form</a>
@@ -53,8 +50,9 @@
     <div class="wrap">
       <div class="hero-art rise">
         <picture>
-          <source type="image/webp" srcset="/assets/eagle-480.webp 480w, /assets/eagle-800.webp 800w" sizes="(min-width:960px) 600px, 80vw">
-          <img src="/assets/eagle-480.jpg" srcset="/assets/eagle-480.jpg 480w, /assets/eagle-800.jpg 800w" sizes="(min-width:960px) 600px, 80vw" width="800" height="800" alt="Fine Print Eagle: a bald eagle in a dark brown three-piece suit, looking straight at you." fetchpriority="high">
+          <source type="image/avif" srcset="/assets/eagle-480.avif 480w, /assets/eagle-800.avif 800w" sizes="(min-width:960px) and (max-height:740px) 320px, (min-width:960px) and (max-height:860px) 440px, (min-width:960px) 600px, (max-height:600px) 150px, 200px">
+          <source type="image/webp" srcset="/assets/eagle-480.webp 480w, /assets/eagle-800.webp 800w" sizes="(min-width:960px) and (max-height:740px) 320px, (min-width:960px) and (max-height:860px) 440px, (min-width:960px) 600px, (max-height:600px) 150px, 200px">
+          <img src="/assets/eagle-480.jpg" srcset="/assets/eagle-480.jpg 480w, /assets/eagle-800.jpg 800w" sizes="(min-width:960px) and (max-height:740px) 320px, (min-width:960px) and (max-height:860px) 440px, (min-width:960px) 600px, (max-height:600px) 150px, 200px" width="800" height="800" alt="Fine Print Eagle: a bald eagle in a dark brown three-piece suit, looking straight at you." fetchpriority="high">
         </picture>
       </div>
 
@@ -142,9 +140,22 @@
         <p class="lede">Who shrank the minimum from 5% to 2%, what the regulators said in 2003, and what that did to a $3,000 balance. Under two minutes, with the dates.</p>
       </div>
 
-      <div class="phone">
-        <iframe src="https://www.youtube-nocookie.com/embed/a8QkwN_bDpg" title="Fine Print Eagle, episode 1: The minimum payment was designed so you never finish" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <div class="phone" id="episode-player">
+        <noscript><iframe src="https://www.youtube-nocookie.com/embed/a8QkwN_bDpg" title="Fine Print Eagle, episode 1: The minimum payment was designed so you never finish" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></noscript>
       </div>
+      <script>
+        /* The YouTube player is about 1 MB. Put it on the page (the same iframe as in the noscript above) only when it is
+           about to scroll into view, so it never competes with the first screen. Without JavaScript the noscript copy shows. */
+        (function () {
+          var box = document.getElementById("episode-player"), copy = box.querySelector("noscript");
+          function load() { if (copy.parentNode) box.innerHTML = copy.textContent; }
+          if (!window.IntersectionObserver) return load();
+          var io = new IntersectionObserver(function (entries) {
+            if (entries[0].isIntersecting) { io.disconnect(); load(); }
+          }, { rootMargin: "800px 0px" });
+          io.observe(box);
+        })();
+      </script>
 
       <div class="video-more">
         <div class="actions">
@@ -176,7 +187,7 @@
 
   <section id="about" class="band band-2" aria-labelledby="about-title">
     <div class="wrap about">
-      <img src="/assets/eagle-head-320.jpg" width="120" height="120" alt="" loading="lazy">
+      <img src="/assets/eagle-head-320.jpg" width="120" height="120" alt="" loading="lazy" decoding="async">
       <div>
         <p class="eyebrow">About</p>
         <h2 id="about-title">Who is the Eagle?</h2>

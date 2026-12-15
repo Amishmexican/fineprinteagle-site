@@ -29,10 +29,20 @@
   function clickLabel(t) { return CLICK_LABELS[t] || cap(String(t || "").replace(/_/g, " ")); }
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ""; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function n(v) { return Number(v || 0).toLocaleString("en-US"); }
-  function pct(r) { return r == null ? "–" : (Math.round(r * 1000) / 10).toLocaleString("en-US", { maximumFractionDigits: 1 }) + "%"; }
+  // Number and date formatters are built once and reused: making a new one for every row and every chart bar is
+  // the slowest part of drawing the dashboard. The output is exactly what toLocaleString gives.
+  var NUM = new Intl.NumberFormat("en-US"), PCT1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
+  function n(v) { return NUM.format(Number(v || 0)); }
+  function pct(r) { return r == null ? "–" : PCT1.format(Math.round(r * 1000) / 10) + "%"; }
+  var regionNames = null;
+  try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch (e) {}
   function countryName(code) {
-    try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch (e) { return code; }
+    try { return (regionNames && regionNames.of(code)) || code; } catch (e) { return code; }
+  }
+  var dateFormats = {};
+  function dateFormat(opts) {
+    var key = JSON.stringify(opts);
+    return dateFormats[key] || (dateFormats[key] = new Intl.DateTimeFormat("en-US", opts));
   }
   // The 50 states plus Washington, D.C. (Puerto Rico counts as its own country in every source, so it's in the country lists.)
   var US_STATE_NAMES = {
@@ -48,7 +58,11 @@
   function stateName(code) { return US_STATE_NAMES[code] || code; }
   function fmtDate(iso, opts) {
     if (!iso) return "–";
-    try { return new Date(iso).toLocaleString("en-US", Object.assign({ timeZone: state.tz, month: "short", day: "numeric", year: "numeric" }, opts || {})); } catch (e) { return iso; }
+    try {
+      var d = new Date(iso);
+      if (isNaN(d)) return "Invalid Date"; // what toLocaleString says for a date it can't read
+      return dateFormat(Object.assign({ timeZone: state.tz, month: "short", day: "numeric", year: "numeric" }, opts || {})).format(d);
+    } catch (e) { return iso; }
   }
   function fmtDateTime(iso) { return fmtDate(iso, { hour: "numeric", minute: "2-digit" }); }
 
@@ -62,7 +76,7 @@
     } catch (e) { return null; }
   }
   function saveToken(token, expires) { try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: token, expires_at: expires })); } catch (e) {} }
-  function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} state.token = null; }
+  function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) {} state.token = null; clearSummaryCache(); }
 
   /* ---------- API ---------- */
   function api(path, opts) {
@@ -138,6 +152,7 @@
 
   function loadAll() {
     notice("");
+    clearSummaryCache();
     loadSummary();
     loadSignups();
     loadPlatforms();
@@ -165,12 +180,50 @@
     }
   }
 
+  // Each range's numbers are kept once loaded, and the other ranges are fetched quietly in the background after the
+  // first one is on screen, so switching ranges shows the numbers at once. Numbers kept for more than a minute are
+  // shown at once and then checked again; the page only redraws if they changed. Logging in or out, an ended
+  // session, Try again and Refresh now all forget the kept numbers.
+  var RANGES = ["today", "7d", "30d", "all"];
+  var SUMMARY_FRESH_MS = 60 * 1000;
+  var summaryCache = {}, summaryPending = {}, summaryGen = 0;
+  function clearSummaryCache() { summaryCache = {}; summaryPending = {}; summaryGen++; }
+
+  // One request per range at a time; an answer that arrives after the kept numbers were forgotten is not kept.
+  function fetchSummary(range) {
+    if (summaryPending[range]) return summaryPending[range];
+    var gen = summaryGen;
+    var req = api("/api/summary?range=" + encodeURIComponent(range)).then(function (data) {
+      if (gen === summaryGen) { summaryCache[range] = { data: data, at: Date.now() }; delete summaryPending[range]; }
+      return data;
+    }, function (err) {
+      if (gen === summaryGen) delete summaryPending[range];
+      throw err;
+    });
+    summaryPending[range] = req;
+    return req;
+  }
+
+  function showSummary(data) {
+    state.summary = data; state.tz = data.timezone || state.tz;
+    renderSummary(data); setLoading(false);
+  }
+
+  var summaryCall = 0; // only the latest loadSummary call draws its answer (a quicker, later pick wins)
   function loadSummary() {
+    var range = state.range, call = ++summaryCall, kept = summaryCache[range];
+    if (kept) {
+      showSummary(kept.data);
+      if (Date.now() - kept.at > SUMMARY_FRESH_MS) recheckSummary(range, kept.data, call);
+      return Promise.resolve();
+    }
     setLoading(true);
-    return api("/api/summary?range=" + encodeURIComponent(state.range)).then(function (data) {
-      state.summary = data; state.tz = data.timezone || state.tz;
-      renderSummary(data); setLoading(false);
+    return fetchSummary(range).then(function (data) {
+      if (call !== summaryCall) return; // another range was picked meanwhile
+      showSummary(data);
+      prefetchSummaries();
     }).catch(function (err) {
+      if (call !== summaryCall) return;
       setLoading(false);
       if (unauthorized(err)) return;
       $$(".tile-num").forEach(function (el) { el.textContent = "–"; });
@@ -179,7 +232,38 @@
     });
   }
 
+  // Kept numbers more than a minute old: fetch again and redraw only if something changed (else just the time line).
+  function recheckSummary(range, old, call) {
+    if (summaryPending[range]) return;
+    var gen = summaryGen;
+    var strip = function (d) { return JSON.stringify(Object.assign({}, d, { generated_at: null })); };
+    fetchSummary(range).then(function (data) {
+      if (call !== summaryCall) return;
+      if (strip(data) === strip(old)) { state.summary = data; $("#updated").textContent = updatedLine(data); }
+      else showSummary(data);
+    }, function (err) { if (gen === summaryGen) unauthorized(err); });
+  }
+
+  // After the first range is on screen, fetch the others one at a time while the browser is idle.
+  var prefetching = -1;
+  function prefetchSummaries() {
+    if (prefetching === summaryGen) return;
+    var gen = prefetching = summaryGen;
+    var idle = window.requestIdleCallback || function (fn) { return setTimeout(fn, 300); };
+    (function next() {
+      idle(function () {
+        if (gen !== summaryGen) return;
+        var range = RANGES.filter(function (r) { return !summaryCache[r] && !summaryPending[r]; })[0];
+        if (!range) return;
+        fetchSummary(range).then(next, function (err) { if (gen === summaryGen) unauthorized(err); });
+      }, { timeout: 2000 });
+    })();
+  }
+
   var RANGE_WORDS = { today: "today", "7d": "in the last 7 days", "30d": "in the last 30 days", all: "since the start" };
+  function updatedLine(d) {
+    return "Counted " + RANGE_WORDS[d.range] + ". Updated " + fmtDateTime(d.generated_at) + " (" + (d.timezone === "America/Chicago" ? "Central time" : d.timezone) + ").";
+  }
 
   function renderSummary(d) {
     var t = d.totals || {};
@@ -187,7 +271,7 @@
     $('[data-k="pageviews"]').textContent = n(t.pageviews);
     $('[data-k="signups"]').textContent = n(t.signups);
     $('[data-k="rate"]').textContent = pct(t.rate);
-    $("#updated").textContent = "Counted " + RANGE_WORDS[d.range] + ". Updated " + fmtDateTime(d.generated_at) + " (" + (d.timezone === "America/Chicago" ? "Central time" : d.timezone) + ").";
+    $("#updated").textContent = updatedLine(d);
 
     var empty = !t.pageviews && !t.signups;
     $("#empty").hidden = !empty; $("#tiles").hidden = empty; $("#charts").hidden = empty;
@@ -255,15 +339,17 @@
       if (d.since) { for (var day = d.since; day <= d.today; day = nextDay(day)) days.push(day); }
       else days = pts.map(function (p) { return p.bucket; });
       if (days.length > 60) days = days.slice(-60);
+      var short = dateFormat({ timeZone: "UTC", month: "short", day: "numeric" }), long = dateFormat({ timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
       days.forEach(function (day) {
         var p = byDay[day] || {}; var dt = new Date(day + "T12:00:00Z");
-        series.push({ key: day, label: dt.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }), full: dt.toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" }), visitors: p.visitors || 0, pageviews: p.pageviews || 0 });
+        series.push({ key: day, label: short.format(dt), full: long.format(dt), visitors: p.visitors || 0, pageviews: p.pageviews || 0 });
       });
       $("#trend-hint").textContent = "Visitors per day" + (d.range === "all" && days.length > 1 ? ", last " + days.length + " days with visits." : ".");
     }
     el.setAttribute("aria-label", "Visitors per " + (unit === "hour" ? "hour" : "day") + ": " + series.filter(function (s) { return s.visitors; }).map(function (s) { return s.full + " " + s.visitors; }).join(", "));
 
-    var W = Math.max(280, Math.round(el.clientWidth || 720)), H = 220, padL = 34, padR = 8, padT = 18, padB = 28;
+    var W = trendWidth(), H = 220, padL = 34, padR = 8, padT = 18, padB = 28;
+    trendDrawnWidth = W;
     var innerW = W - padL - padR, innerH = H - padT - padB;
     var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s.visitors; })));
     var step = niceStep(max); var top = Math.ceil(max / step) * step;
@@ -297,22 +383,43 @@
     html += "</svg>";
     el.innerHTML = html;
 
-    var tip = $("#tooltip"), svg = el.querySelector("svg");
-    function show(i, evt) {
+    var tip = $("#tooltip"), svg = el.querySelector("svg"), drawn = ++tipCharts;
+    var bars = {}; $$(".bar", svg).forEach(function (b) { bars[b.getAttribute("data-i")] = b; });
+    var hot = null; // the highlighted bar
+    function show(i, target) {
       var s = series[i]; if (!s) return;
-      $$(".bar", svg).forEach(function (b) { b.classList.toggle("is-hot", b.getAttribute("data-i") == i); });
-      tip.hidden = false; tip.innerHTML = "<strong>" + esc(s.full) + "</strong>" + n(s.visitors) + " visitor" + (s.visitors === 1 ? "" : "s") + " · " + n(s.pageviews) + " page view" + (s.pageviews === 1 ? "" : "s");
-      var r = evt.target.getBoundingClientRect(); tip.style.left = (r.left + r.width / 2) + "px"; tip.style.top = (padT / H * svg.getBoundingClientRect().height + svg.getBoundingClientRect().top) + "px";
+      // Read positions first (layout is already up to date at the start of a frame), then write.
+      var r = target.getBoundingClientRect(), sr = svg.getBoundingClientRect();
+      var bar = bars[i] || null;
+      if (bar !== hot) { if (hot) hot.classList.remove("is-hot"); if (bar) bar.classList.add("is-hot"); hot = bar; }
+      tip.hidden = false;
+      if (tipShowing !== "trend" + drawn + ":" + i) {
+        tip.innerHTML = "<strong>" + esc(s.full) + "</strong>" + n(s.visitors) + " visitor" + (s.visitors === 1 ? "" : "s") + " · " + n(s.pageviews) + " page view" + (s.pageviews === 1 ? "" : "s");
+        tipShowing = "trend" + drawn + ":" + i;
+      }
+      tip.style.left = (r.left + r.width / 2) + "px"; tip.style.top = (padT / H * sr.height + sr.top) + "px";
     }
-    function hide() { tip.hidden = true; $$(".bar", svg).forEach(function (b) { b.classList.remove("is-hot"); }); }
-    svg.addEventListener("mousemove", function (e) { var i = e.target.getAttribute && e.target.getAttribute("data-i"); if (i != null) show(+i, e); else hide(); });
-    svg.addEventListener("mouseleave", hide);
-    svg.addEventListener("click", function (e) { var i = e.target.getAttribute && e.target.getAttribute("data-i"); if (i != null) show(+i, e); });
+    function hide() { tip.hidden = true; tipShowing = null; if (hot) { hot.classList.remove("is-hot"); hot = null; } }
+    function at(target) { var i = target.getAttribute && target.getAttribute("data-i"); if (i != null) show(+i, target); else hide(); }
+    svg.addEventListener("mousemove", function (e) { var t = e.target; tipLater(function () { at(t); }); });
+    svg.addEventListener("mouseleave", function () { tipNow(hide); });
+    svg.addEventListener("click", function (e) { var t = e.target; tipNow(function () { var i = t.getAttribute && t.getAttribute("data-i"); if (i != null) show(+i, t); }); });
   }
-  var resizeTimer;
+
+  // The shared tooltip follows the pointer at most once per frame: a mouse fires many moves per frame, and each
+  // update used to measure the page and walk every bar.
+  var tipCharts = 0, tipShowing = null, tipJob = null, tipFrame = 0;
+  function tipLater(job) { tipJob = job; if (!tipFrame) tipFrame = requestAnimationFrame(function () { tipFrame = 0; var j = tipJob; tipJob = null; if (j) j(); }); }
+  function tipNow(job) { if (tipFrame) { cancelAnimationFrame(tipFrame); tipFrame = 0; } tipJob = null; job(); }
+
+  function trendWidth() { return Math.max(280, Math.round($("#trend").clientWidth || 720)); }
+  var resizeTimer, trendDrawnWidth = 0;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { if (state.summary && !$("#charts").hidden) renderTrend(state.summary.trend, state.summary); }, 150);
+    resizeTimer = setTimeout(function () {
+      // Redraw only when the chart's width changed (a phone's address bar showing or hiding changes only the height).
+      if (state.summary && !$("#charts").hidden && trendWidth() !== trendDrawnWidth) renderTrend(state.summary.trend, state.summary);
+    }, 150);
   });
   function hourLabel(h) { return h === 0 ? "12 am" : h < 12 ? h + " am" : h === 12 ? "12 pm" : (h - 12) + " pm"; }
   function nextDay(day) { var d = new Date(day + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }
@@ -376,7 +483,10 @@
   ];
   var PLATFORM_BY_ID = {}; PLATFORMS.forEach(function (p) { PLATFORM_BY_ID[p.id] = p; });
   function plural(v, word) { return word + (v === 1 ? "" : "s"); }
-  function dayLabel(day) { return new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" }); }
+  function dayLabel(day) {
+    var d = new Date(day + "T12:00:00Z");
+    return isNaN(d) ? "Invalid Date" : dateFormat({ timeZone: "UTC", month: "short", day: "numeric" }).format(d);
+  }
   function signed(v) { return (v > 0 ? "+" : v < 0 ? "−" : "±") + n(Math.abs(v)); }
   function minutes(sec) { var m = Math.max(1, Math.ceil(sec / 60)); return m + " minute" + (m === 1 ? "" : "s"); }
 
@@ -504,20 +614,24 @@
   }
 
   function bindSparks(root, list) {
-    var tip = $("#tooltip");
+    var tip = $("#tooltip"), drawn = ++tipCharts;
     $$(".spark", root).forEach(function (svg) {
       var p = list.filter(function (x) { return x.id === svg.getAttribute("data-platform"); })[0];
       var meta = PLATFORM_BY_ID[p.id];
       var pts = (p.series || []).filter(function (s) { return s.followers != null; });
-      function show(e) {
-        var i = e.target.getAttribute && e.target.getAttribute("data-i"); if (i == null) return hide();
+      function show(target) {
+        var i = target.getAttribute && target.getAttribute("data-i"); if (i == null) return hide();
         var s = pts[+i]; if (!s) return;
-        tip.hidden = false; tip.innerHTML = "<strong>" + esc(dayLabel(s.day)) + "</strong>" + n(s.followers) + " " + esc(plural(s.followers, meta.unit));
-        var r = svg.getBoundingClientRect(); var hit = e.target.getBoundingClientRect();
+        var r = svg.getBoundingClientRect(); var hit = target.getBoundingClientRect();
+        tip.hidden = false;
+        var key = "spark" + drawn + p.id + ":" + i;
+        if (tipShowing !== key) { tip.innerHTML = "<strong>" + esc(dayLabel(s.day)) + "</strong>" + n(s.followers) + " " + esc(plural(s.followers, meta.unit)); tipShowing = key; }
         tip.style.left = (hit.left + hit.width / 2) + "px"; tip.style.top = r.top + "px";
       }
-      function hide() { tip.hidden = true; }
-      svg.addEventListener("mousemove", show); svg.addEventListener("click", show); svg.addEventListener("mouseleave", hide);
+      function hide() { tip.hidden = true; tipShowing = null; }
+      svg.addEventListener("mousemove", function (e) { var t = e.target; tipLater(function () { show(t); }); });
+      svg.addEventListener("click", function (e) { var t = e.target; tipNow(function () { show(t); }); });
+      svg.addEventListener("mouseleave", function () { tipNow(hide); });
     });
   }
 
@@ -590,7 +704,7 @@
   function sharePct(s) {
     if (s == null) return "–";
     var v = s * 100;
-    return (v > 0 && v < 1 ? "<1" : v >= 10 ? Math.round(v).toLocaleString("en-US") : (Math.round(v * 10) / 10).toLocaleString("en-US")) + "%";
+    return (v > 0 && v < 1 ? "<1" : v >= 10 ? NUM.format(Math.round(v)) : NUM.format(Math.round(v * 10) / 10)) + "%";
   }
   function listNames(ids) {
     var names = ids.map(function (id) { return (PLATFORM_BY_ID[id] || { name: cap(id) }).name; });
@@ -744,6 +858,7 @@
   }
   $("#refresh-platforms").addEventListener("click", function () {
     var btn = this; btn.disabled = true; btn.textContent = "Checking…";
+    clearSummaryCache();
     api("/api/platforms/refresh", { method: "POST" }).then(function (data) {
       state.platforms = data; renderPlatforms(data);
       btn.textContent = "Checked just now"; refreshTimer = setTimeout(function () { setRefreshButton(600); }, 2500);
