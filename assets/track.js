@@ -6,14 +6,13 @@
   var URL_BASE = (window.FPE_TRACK_URL || "").replace(/\/+$/, "");
   if (!/^https?:\/\//.test(URL_BASE)) return;
   var KEY = "fpe_src";
-  var ALIASES = { yt: "youtube", youtube: "youtube", ig: "instagram", instagram: "instagram",
-                  fb: "facebook", facebook: "facebook", tt: "tiktok", tiktok: "tiktok" };
+  var ALIASES = { yt: "youtube", ig: "instagram", fb: "facebook", tt: "tiktok" };
 
   function fromReferrer(ref) {
-    if (!ref) return window.FPE_DEFAULT_SOURCE || "direct";
+    if (!ref) return "direct";
     var host;
     try { host = new URL(ref).hostname.toLowerCase(); } catch (e) { return "other"; }
-    if (host === location.hostname) return window.FPE_DEFAULT_SOURCE || "direct";
+    if (host === location.hostname) return "direct";
     if (/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/.test(host)) return "youtube";
     if (/(^|\.)instagram\.com$/.test(host)) return "instagram";
     if (/(^|\.)(facebook\.com|fb\.com|messenger\.com)$/.test(host)) return "facebook";
@@ -53,7 +52,7 @@
     post("/t", { t: type, p: location.pathname, s: SRC, r: (document.referrer || "").slice(0, 300), g: target || undefined });
   }
 
-  window.fpeTrack = { event: event, source: function () { return SRC; } };
+  window.fpeTrack = { event: event };
 
   event("pageview");
 

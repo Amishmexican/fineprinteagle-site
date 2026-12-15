@@ -143,12 +143,25 @@
     loadPlatforms();
   }
 
+  /* ---------- loading placeholders ---------- */
+  // Shimmer bars; each entry is the bar's inline style ("" for a full-width bar).
+  function skels(styles) {
+    return styles.map(function (s) { return '<div class="skel"' + (s ? ' style="' + s + '"' : "") + "></div>"; }).join("");
+  }
+  // One placeholder card per app while its numbers load.
+  function loadingCards(cls, tag, styles) {
+    return PLATFORMS.map(function (p) {
+      return '<article class="' + cls + '"><div class="channel-head"><' + tag + ' class="channel-name">' + esc(p.name) + "</" + tag + "></div>" + skels(styles) + "</article>";
+    }).join("");
+  }
+
   /* ---------- summary ---------- */
+  var SUMMARY_LISTS = ["#trend", "#sources", "#clicks", "#devices", "#countries", "#us-states", "#pages"];
   function setLoading(on) {
     var area = $("#summary-area"); area.setAttribute("aria-busy", String(on)); area.classList.toggle("loading", on);
     if (on) {
       $$(".tile-num").forEach(function (el) { el.textContent = ""; });
-      ["#trend", "#sources", "#clicks", "#devices", "#countries", "#us-states", "#pages"].forEach(function (s) { $(s).innerHTML = '<div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div>'; });
+      SUMMARY_LISTS.forEach(function (s) { $(s).innerHTML = skels(["", "width:70%", "width:85%"]); });
     }
   }
 
@@ -161,7 +174,7 @@
       setLoading(false);
       if (unauthorized(err)) return;
       $$(".tile-num").forEach(function (el) { el.textContent = "–"; });
-      ["#trend", "#sources", "#clicks", "#devices", "#countries", "#us-states", "#pages"].forEach(function (s) { $(s).innerHTML = ""; });
+      SUMMARY_LISTS.forEach(function (s) { $(s).innerHTML = ""; });
       notice("Couldn’t load the numbers. " + esc(err.status ? err.message : "The data service did not answer."), "error", true);
     });
   }
@@ -205,19 +218,27 @@
     hint.textContent = us.available && us.with_state && us.with_state < us.us_visitors
       ? "Visitors in the United States, by state. " + n(us.with_state) + " of " + n(us.us_visitors) + " US visitors have a known state."
       : "Visitors in the United States, by state.";
-    renderRows("#us-states", empty ? [] : us.rows, function (r) { return { name: stateName(r.region), value: r.visitors, unit: "visitor" }; }, empty || "Nothing yet.");
-    var ol = $("#us-states ol"); if (ol) ol.setAttribute("aria-label", "Website visitors by US state");
+    renderRows("#us-states", empty ? [] : us.rows, function (r) { return { name: stateName(r.region), value: r.visitors, unit: "visitor" }; }, empty || "Nothing yet.", "Website visitors by US state");
   }
 
-  function renderRows(sel, rows, map, emptyText) {
+  // A ranked list with a proportional bar behind each number. map(r) gives name, sub, num, unit, bar and attr.
+  function rowList(rows, map, cls, label) {
+    var max = Math.max.apply(null, rows.map(function (r) { return map(r).bar || 0; })) || 1;
+    return '<ol class="' + cls + '"' + (label ? ' aria-label="' + esc(label) + '"' : "") + ">" + rows.map(function (r) {
+      var m = map(r); var w = Math.max(2, Math.round(((m.bar || 0) / max) * 100));
+      return '<li class="row" style="--w:' + w + '%"' + (m.attr || "") + '><span class="name">' + esc(m.name) + (m.sub ? "<small>" + esc(m.sub) + "</small>" : "") +
+        '</span><span class="num">' + esc(m.num) + (m.unit ? "<small>" + esc(m.unit) + "</small>" : "") + "</span></li>";
+    }).join("") + "</ol>";
+  }
+
+  // Website lists: one count per row, such as "12 visitors".
+  function renderRows(sel, rows, map, emptyText, label) {
     var el = $(sel); rows = rows || [];
     if (!rows.length) { el.innerHTML = '<p class="none">' + esc(emptyText) + "</p>"; return; }
-    var max = Math.max.apply(null, rows.map(function (r) { return map(r).value || 0; })) || 1;
-    el.innerHTML = '<ol class="rows">' + rows.map(function (r) {
-      var m = map(r); var w = Math.max(2, Math.round((m.value / max) * 100));
-      return '<li class="row" style="--w:' + w + '%"><span class="name">' + esc(m.name) + (m.sub ? "<small>" + esc(m.sub) + "</small>" : "") +
-        '</span><span class="num">' + n(m.value) + "<small>" + esc(m.unit + (m.value === 1 ? "" : "s")) + "</small></span></li>";
-    }).join("") + "</ol>";
+    el.innerHTML = rowList(rows, function (r) {
+      var m = map(r);
+      return { name: m.name, sub: m.sub, num: n(m.value), unit: plural(m.value, m.unit), bar: m.value };
+    }, "rows", label);
   }
 
   /* Bar chart: one series (visitors), gold, baseline, recessive grid, hover tooltip. */
@@ -299,7 +320,7 @@
 
   /* ---------- signups ---------- */
   function loadSignups() {
-    var el = $("#signups"); el.innerHTML = '<div class="skel"></div><div class="skel" style="width:80%"></div>';
+    var el = $("#signups"); el.innerHTML = skels(["", "width:80%"]);
     return api("/api/signups").then(function (data) { state.signups = data; renderSignups(data); }).catch(function (err) {
       if (unauthorized(err)) return;
       el.innerHTML = '<p class="none">Couldn’t load the signup list. ' + esc(err.status ? err.message : "The data service did not answer.") + "</p>";
@@ -345,13 +366,13 @@
   /* ---------- Your channels (daily platform snapshots) ---------- */
   var PLATFORMS = [
     { id: "youtube", name: "YouTube", unit: "subscriber", posts: "Videos", views: "Views", app: "https://studio.youtube.com/channel/UCFMhokGvGqSnQUtdXCFwqlg/analytics",
-      profile: "https://www.youtube.com/channel/UCFMhokGvGqSnQUtdXCFwqlg", needs: "Needs a YouTube API key." },
+      needs: "Needs a YouTube API key." },
     { id: "instagram", name: "Instagram", unit: "follower", posts: "Posts", views: "Post views", app: "https://www.instagram.com/accounts/insights/",
-      profile: "https://www.instagram.com/fineprinteagle/", needs: "Needs an Instagram access token from the Meta app." },
+      needs: "Needs an Instagram access token from the Meta app." },
     { id: "facebook", name: "Facebook", unit: "follower", posts: "Reels", views: "Reel views", app: "https://business.facebook.com/latest/insights/overview",
-      profile: "https://www.facebook.com/fine.print.eagle", needs: "Needs the Page ID and a Page token from the Meta app." },
+      needs: "Needs the Page ID and a Page token from the Meta app." },
     { id: "tiktok", name: "TikTok", unit: "follower", posts: "Videos", views: "Views", app: "https://www.tiktok.com/tiktokstudio/analytics",
-      profile: "https://www.tiktok.com/@fineprinteagle", needs: "Public numbers are switched off." },
+      needs: "Public numbers are switched off." },
   ];
   var PLATFORM_BY_ID = {}; PLATFORMS.forEach(function (p) { PLATFORM_BY_ID[p.id] = p; });
   function plural(v, word) { return word + (v === 1 ? "" : "s"); }
@@ -361,17 +382,15 @@
 
   function loadPlatforms() {
     var el = $("#channels"); el.setAttribute("aria-busy", "true");
-    el.innerHTML = PLATFORMS.map(function (p) {
-      return '<article class="channel loading-card"><div class="channel-head"><h3 class="channel-name">' + esc(p.name) + '</h3></div><div class="skel" style="width:50%;height:30px!important"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:65%"></div></article>';
-    }).join("");
-    $("#posts").innerHTML = '<div class="skel"></div><div class="skel" style="width:80%"></div>';
+    el.innerHTML = loadingCards("channel loading-card", "h3", ["width:50%;height:30px!important", "width:80%", "width:65%"]);
+    $("#posts").innerHTML = skels(["", "width:80%"]);
     whereLoading();
     return api("/api/platforms").then(function (data) { state.platforms = data; renderPlatforms(data); }).catch(function (err) {
       if (unauthorized(err)) return;
       el.setAttribute("aria-busy", "false");
       el.innerHTML = PLATFORMS.map(function (p) { return offCard(p, "Couldn’t load", "The data service did not answer. Try again in a minute."); }).join("");
       $("#posts").innerHTML = '<p class="none">No post numbers right now.</p>';
-      whereError("Couldn’t load the country numbers. The data service did not answer.");
+      whereError();
     });
   }
 
@@ -454,8 +473,8 @@
     var list = d.platforms || [];
     el.innerHTML = list.map(channelCard).join("");
     bindSparks(el, list);
-    renderCountries(d.countries);
-    renderStates(d.us_states);
+    renderWhere("countries", d.countries);
+    renderWhere("states", d.us_states);
 
     var anyOn = list.some(function (p) { return p.state === "ok"; });
     var hint = "Followers and views on each app, checked every morning around 5 am Central.";
@@ -502,13 +521,71 @@
     });
   }
 
-  /* ---------- Where your followers are (countries per app) ---------- */
-  var WHERE = {
-    youtube: { basis: "Where your views come from, last 28 days", unit: "view",
-      needs: "YouTube’s country report needs a one-time owner sign-in (see DEPLOY.md). Your other numbers aren’t affected." },
-    instagram: { basis: "Followers by country", unit: "follower", needs: "Needs an Instagram access token from the Meta app." },
-    facebook: { basis: "Page followers by country", unit: "follower", needs: "Needs the Page ID and a Page token from the Meta app." },
-    tiktok: { basis: "Share of followers by country", unit: "follower", needs: "" },
+  /* ---------- Where your followers are: countries per app, and the same narrowed to US states ---------- */
+  // The two blocks share one card and one "all apps together" renderer; GEO holds what differs.
+  var YT_RECONNECT = "YouTube’s permission was removed or ran out. Sign in again to bring the ";
+  var GEO = {
+    countries: {
+      tag: "h3", box: "#where", all: "#where-all", apps: "#where-apps", hint: "#where-all-hint", more: "more_countries", one: "country", many: "countries",
+      basis: { youtube: "Where your views come from, last 28 days", instagram: "Followers by country", facebook: "Page followers by country", tiktok: "Share of followers by country" },
+      otherBasis: "Audience by country", footless: ["not_connected", "pending"], listed: "countries", noneTitle: "No countries yet",
+      ytNeeds: "YouTube’s country report needs a one-time owner sign-in (see DEPLOY.md). Your other numbers aren’t affected.",
+      ytEmpty: ["No countries yet", "YouTube hasn’t reported any countries for the last 28 days. It hides countries with only a few views."],
+      tiktokPending: ["No entry yet", "Checked every Friday from TikTok Studio. The countries show up here after the first check."],
+      defaultHint: "Your top countries across every app that shares them.",
+      unavailable: "Country numbers aren’t switched on yet. They appear after the next update to the data service.",
+      cantCombine: " shared countries but no follower count to weigh them by.",
+      nothingYet: "Nothing to combine yet. This fills in as soon as one app shares its countries.",
+      estimate: "An estimate: each app’s countries are weighted by how many followers it has, then added up. ",
+      ytEstimate: "YouTube counts where views come from, because it doesn’t share subscribers by country. ",
+      allLabel: "All apps together: estimated followers by country",
+      empty: function (c, meta) {
+        if (c.id === "tiktok") return ["No countries yet", "TikTok Studio had no country numbers at the last check."];
+        return ["No countries yet", meta.name + " didn’t share any countries at the last check."];
+      },
+      row: function (c, r) {
+        if (c.id === "tiktok") return { bar: r.share, num: sharePct(r.share), unit: "of followers" };
+        if (c.id !== "youtube") return null;
+        var bits = [];
+        if (r.subs_gained) bits.push("+" + n(r.subs_gained) + " " + plural(r.subs_gained, "subscriber"));
+        if (r.minutes != null) bits.push(n(r.minutes) + " " + plural(r.minutes, "minute") + " watched");
+        return bits;
+      },
+      tail: function (c, unit) { return c.id === "tiktok" ? sharePct(c.more_share) : n(c.more_value) + " " + plural(c.more_value, unit); },
+      notes: function (c, meta, notes) {
+        if (c.id === "youtube") {
+          notes.push("YouTube hides countries with only a few views, so these add up to less than your total.");
+          if (c.subs_gained) notes.push(n(c.subs_gained) + " new " + plural(c.subs_gained, "subscriber") + " in these countries over the 28 days.");
+        }
+        if (c.id === "instagram" || c.id === "facebook") notes.push("Only followers whose country " + meta.name + " knows are counted.");
+        if (c.id === "tiktok" && c.unlisted_share) notes.push("TikTok Studio lists only its top countries; the other " + sharePct(c.unlisted_share) + " aren’t broken down.");
+      },
+    },
+    states: {
+      tag: "h4", box: "#where-states", all: "#states-all", apps: "#states-apps", hint: "#states-all-hint", more: "more_states", one: "state", many: "states",
+      basis: { youtube: "Where your US views come from, last 28 days", instagram: "US followers by state, from your top cities", facebook: "US Page followers by state, from your top cities", tiktok: "" },
+      otherBasis: "Audience by state", footless: ["not_connected", "pending", "unsupported"], listed: "cities", noneTitle: "No US states yet",
+      ytNeeds: "YouTube’s state report needs the same one-time owner sign-in as its country report (see DEPLOY.md). Your other numbers aren’t affected.",
+      ytEmpty: ["No states yet", "YouTube hasn’t reported any US states for the last 28 days. It hides states with only a few views."],
+      unsupported: "TikTok Studio shows countries only, not US states.",
+      defaultHint: "Your top US states across every app that shares them.",
+      unavailable: "US state numbers aren’t switched on yet. They appear after the next update to the data service.",
+      cantCombine: " shared states, but there’s no follower count or US share to weigh them by yet.",
+      nothingYet: "Nothing to combine yet. This fills in as soon as one app shares US states.",
+      estimate: "An estimate: each app’s states are weighted by how many US followers it has (its followers times its share in the US), then added up. ",
+      ytEstimate: "YouTube counts where US views come from. ",
+      allLabel: "All apps together: estimated US followers by state",
+      empty: function (c, meta, cities) {
+        if (cities) return ["No US states yet", "None of your top " + n(cities.total) + " " + (cities.total === 1 ? "city" : "cities") + " on " + meta.name + " are in the US yet."];
+        return ["No US states yet", meta.name + " didn’t share any cities at the last check."];
+      },
+      row: function (c, r) { return c.id === "youtube" ? (r.minutes != null ? [n(r.minutes) + " " + plural(r.minutes, "minute") + " watched"] : []) : null; },
+      tail: function (c, unit) { return n(c.more_value) + " " + plural(c.more_value, unit); },
+      notes: function (c, meta, notes, cities) {
+        if (c.id === "youtube") notes.push("YouTube hides states with only a few views, so these add up to less than your US views.");
+        if (cities) notes.push("Based on your top " + n(cities.total) + " " + (cities.total === 1 ? "city" : "cities") + " on " + meta.name + ", " + n(cities.in_us) + " of them in the US. Followers in smaller towns aren’t counted.");
+      },
+    },
   };
   function sharePct(s) {
     if (s == null) return "–";
@@ -519,99 +596,93 @@
     var names = ids.map(function (id) { return (PLATFORM_BY_ID[id] || { name: cap(id) }).name; });
     return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
   }
+  function moreLine(count, K, tail) { return "+ " + n(count) + " more " + (count === 1 ? K.one : K.many) + " (" + tail + ")"; }
 
   function whereLoading() {
-    statesLoading();
-    var box = $("#where"); box.setAttribute("aria-busy", "true");
-    $("#where-all").innerHTML = '<div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:55%"></div>';
-    $("#where-apps").innerHTML = PLATFORMS.map(function (p) {
-      return '<article class="channel where-card loading-card"><div class="channel-head"><h3 class="channel-name">' + esc(p.name) + '</h3></div><div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></article>';
-    }).join("");
+    ["states", "countries"].forEach(function (kind) {
+      var K = GEO[kind];
+      $(K.box).setAttribute("aria-busy", "true");
+      $(K.all).innerHTML = skels(["", "width:75%", "width:55%"]);
+      $(K.apps).innerHTML = loadingCards("channel where-card loading-card", K.tag, ["", "width:80%", "width:60%"]);
+    });
   }
 
   function whereOffCard(meta, state, title, sub, extra, tag) {
-    tag = tag || "h3";
     return '<article class="channel where-card is-off" data-platform="' + meta.id + '" data-state="' + esc(state) + '"><div class="channel-head"><' + tag + ' class="channel-name">' + esc(meta.name) + "</" + tag + "></div>" +
       '<p class="off-title">' + esc(title) + '</p><p class="off-sub">' + esc(sub) + "</p>" + (extra || "") + "</article>";
   }
 
-  function whereError(message) {
-    statesError("Couldn’t load the state numbers. The data service did not answer.");
-    $("#where").setAttribute("aria-busy", "false");
-    $("#where-all").innerHTML = '<p class="none">' + esc(message) + "</p>";
-    $("#where-apps").innerHTML = PLATFORMS.map(function (p) { return whereOffCard(p, "off", "Couldn’t load", "The data service did not answer. Try again in a minute."); }).join("");
+  function whereError() {
+    [["states", "state"], ["countries", "country"]].forEach(function (k) {
+      var K = GEO[k[0]];
+      $(K.box).setAttribute("aria-busy", "false");
+      $(K.all).innerHTML = '<p class="none">Couldn’t load the ' + k[1] + " numbers. The data service did not answer.</p>";
+      $(K.apps).innerHTML = PLATFORMS.map(function (p) { return whereOffCard(p, "off", "Couldn’t load", "The data service did not answer. Try again in a minute.", "", K.tag); }).join("");
+    });
   }
 
-  // One list of countries with a proportional bar (same look as the website's Top countries).
+  // One list of places with a proportional bar (same look as the website's Top countries).
   // Rows carry either a country code (r.country) or a US state code (r.region).
   function whereRows(rows, label, map) {
-    var max = Math.max.apply(null, rows.map(function (r) { return map(r).bar || 0; })) || 1;
-    return '<ol class="rows where-rows" aria-label="' + esc(label) + '">' + rows.map(function (r) {
-      var m = map(r); var w = Math.max(2, Math.round(((m.bar || 0) / max) * 100));
-      var place = r.region ? ' data-region="' + esc(r.region) + '"' : ' data-country="' + esc(r.country) + '"';
-      var name = r.region ? stateName(r.region) : countryName(r.country);
-      return '<li class="row" style="--w:' + w + '%"' + place + '><span class="name">' + esc(name) + (m.sub ? "<small>" + esc(m.sub) + "</small>" : "") +
-        '</span><span class="num">' + esc(m.num) + (m.unit ? "<small>" + esc(m.unit) + "</small>" : "") + "</span></li>";
-    }).join("") + "</ol>";
+    return rowList(rows, function (r) {
+      var m = map(r);
+      return { name: r.region ? stateName(r.region) : countryName(r.country), sub: m.sub, num: m.num, unit: m.unit, bar: m.bar,
+        attr: r.region ? ' data-region="' + esc(r.region) + '"' : ' data-country="' + esc(r.country) + '"' };
+    }, "rows where-rows", label);
   }
 
-  function whereCard(c) {
+  // One app's card in either block (kind is "countries" or "states").
+  function whereCard(kind, c) {
+    var K = GEO[kind];
     var meta = PLATFORM_BY_ID[c.id] || { id: c.id, name: cap(c.id) };
-    var w = WHERE[c.id] || { basis: "Audience by country", unit: "follower", needs: "" };
+    var basis = Object.prototype.hasOwnProperty.call(K.basis, c.id) ? K.basis[c.id] : K.otherBasis;
+    var unit = c.id === "youtube" ? "view" : "follower";
+    var needs = c.id === "youtube" ? K.ytNeeds : c.id === "instagram" || c.id === "facebook" ? meta.needs : "";
     var f = c.followers, min = (state.platforms && state.platforms.countries && state.platforms.countries.min_followers) || 100;
     var have = f == null ? "" : " (you have " + n(f) + ")";
-    var hasRows = c.rows && c.rows.length;
+    var cities = kind === "states" && c.cities && c.cities.total ? c.cities : null;
     var when = checkedLine(c);
     var foot = when ? '<p class="where-checked">' + esc(when) + "</p>" : "";
-    var whereOff = function (m, st, title, sub) { return whereOffCard(m, st, title, sub, st === "not_connected" || st === "pending" ? "" : foot); };
+    var off = function (title, sub) { return whereOffCard(meta, c.state, title, sub, K.footless.indexOf(c.state) < 0 ? foot : "", K.tag); };
+    var things = K.many.charAt(0).toUpperCase() + K.many.slice(1);
 
-    if (c.state === "not_connected") return whereOff(meta, c.state, "Not connected yet", w.needs);
+    if (K.unsupported && c.state === "unsupported") return off("Not shared", K.unsupported);
+    if (c.state === "not_connected") return off("Not connected yet", needs);
     if (c.state === "pending") {
-      if (c.id === "tiktok") return whereOff(meta, c.state, "No entry yet", "Checked every Friday from TikTok Studio. The countries show up here after the first check.");
-      return whereOff(meta, c.state, "Not checked yet", "Set up. Countries arrive with the next morning check; tap Refresh now to check sooner.");
+      if (K.tiktokPending && c.id === "tiktok") return off(K.tiktokPending[0], K.tiktokPending[1]);
+      return off("Not checked yet", "Set up. " + things + " arrive with the next morning check; tap Refresh now to check sooner.");
     }
     if (c.state === "below_threshold") {
-      if (c.id === "instagram") return whereOff(meta, c.state, "Not yet", "Instagram shares follower countries once you reach " + n(min) + " followers" + have + ".");
-      return whereOff(meta, c.state, "Not yet", "Facebook shares follower countries once your Page reaches " + n(min) + " followers" + have + ".");
+      if (c.id === "instagram") return off("Not yet", "Instagram shares follower " + K.listed + " once you reach " + n(min) + " followers" + have + ".");
+      return off("Not yet", "Facebook shares follower " + K.listed + " once your Page reaches " + n(min) + " followers" + have + ".");
     }
     if (c.state === "empty") {
-      if (c.id === "youtube") return whereOff(meta, c.state, "No countries yet", "YouTube hasn’t reported any countries for the last 28 days. It hides countries with only a few views.");
-      if (c.id === "facebook" && !f) return whereOff(meta, c.state, "No followers yet", "Countries show up here once people follow the Page.");
-      if (c.id === "tiktok") return whereOff(meta, c.state, "No countries yet", "TikTok Studio had no country numbers at the last check.");
-      return whereOff(meta, c.state, "No countries yet", meta.name + " didn’t share any countries at the last check.");
+      if (c.id === "youtube") return off(K.ytEmpty[0], K.ytEmpty[1]);
+      if (c.id === "facebook" && !f) return off("No followers yet", things + " show up here once people follow the Page.");
+      var e = K.empty(c, meta, cities);
+      return off(e[0], e[1]);
     }
     var problem = c.state === "reconnect"
-      ? "YouTube’s permission was removed or ran out. Sign in again to bring the country report back (steps in DEPLOY.md)."
+      ? YT_RECONNECT + K.one + " report back (steps in DEPLOY.md)."
       : c.state === "error" ? "The last check didn’t work" + (c.error ? ": " + c.error : ".") : "";
-    if (!hasRows) {
-      if (!problem) return whereOff(meta, c.state, "No countries yet", meta.name + " didn’t share any countries at the last check.");
-      return whereOff(meta, c.state, c.state === "reconnect" ? "Needs a new sign-in" : "Couldn’t check", problem);
+    if (!(c.rows && c.rows.length)) {
+      if (!problem) return off(K.noneTitle, meta.name + " didn’t share any " + K.many + " at the last check.");
+      return off(c.state === "reconnect" ? "Needs a new sign-in" : "Couldn’t check", problem);
     }
 
-    var html = '<article class="channel where-card" data-platform="' + meta.id + '" data-state="' + esc(c.state) + '"><div class="channel-head"><h3 class="channel-name">' + esc(meta.name) +
-      '</h3><p class="where-basis">' + esc(w.basis) + "</p></div>";
+    var html = '<article class="channel where-card" data-platform="' + meta.id + '" data-state="' + esc(c.state) + '"><div class="channel-head"><' + K.tag + ' class="channel-name">' + esc(meta.name) +
+      "</" + K.tag + '><p class="where-basis">' + esc(basis) + "</p></div>";
     if (problem) html += '<p class="where-alert" role="note">' + esc(problem + " Showing the list from " + dayLabel(c.day) + ".") + "</p>";
-    html += whereRows(c.rows, meta.name + ": " + w.basis, function (r) {
-      if (c.id === "tiktok") return { bar: r.share, num: sharePct(r.share), unit: "of followers" };
-      if (c.id === "youtube") {
-        var bits = [];
-        if (r.subs_gained) bits.push("+" + n(r.subs_gained) + " " + plural(r.subs_gained, "subscriber"));
-        if (r.minutes != null) bits.push(n(r.minutes) + " " + plural(r.minutes, "minute") + " watched");
-        return { bar: r.value, num: n(r.value), unit: plural(r.value, "view") + " · " + sharePct(r.share), sub: bits.join(" · ") };
-      }
-      return { bar: r.value, num: n(r.value), unit: plural(r.value, "follower") + " · " + sharePct(r.share) };
+    html += whereRows(c.rows, meta.name + ": " + basis, function (r) {
+      var special = K.row(c, r);
+      if (special && !special.join) return special;
+      var m = { bar: r.value, num: n(r.value), unit: plural(r.value, unit) + " · " + sharePct(r.share) };
+      if (special) m.sub = special.join(" · ");
+      return m;
     });
-    if (c.more_countries) {
-      var tail = c.id === "tiktok" ? sharePct(c.more_share) : n(c.more_value) + " " + plural(c.more_value, w.unit);
-      html += '<p class="where-more">+ ' + n(c.more_countries) + " more " + (c.more_countries === 1 ? "country" : "countries") + " (" + esc(tail) + ")</p>";
-    }
+    if (c[K.more]) html += '<p class="where-more">' + moreLine(c[K.more], K, esc(K.tail(c, unit))) + "</p>";
     var notes = [];
-    if (c.id === "youtube") {
-      notes.push("YouTube hides countries with only a few views, so these add up to less than your total.");
-      if (c.subs_gained) notes.push(n(c.subs_gained) + " new " + plural(c.subs_gained, "subscriber") + " in these countries over the 28 days.");
-    }
-    if (c.id === "instagram" || c.id === "facebook") notes.push("Only followers whose country " + meta.name + " knows are counted.");
-    if (c.id === "tiktok" && c.unlisted_share) notes.push("TikTok Studio lists only its top countries; the other " + sharePct(c.unlisted_share) + " aren’t broken down.");
+    K.notes(c, meta, notes, cities);
     if (notes.length) html += '<p class="channel-note">' + esc(notes.join(" ")) + "</p>";
     return html + foot + "</article>";
   }
@@ -627,145 +698,41 @@
   }
   function shiftDayStr(day, delta) { var d = new Date(day + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + delta); return d.toISOString().slice(0, 10); }
 
-  function renderCountries(cn) {
-    var box = $("#where"); box.setAttribute("aria-busy", "false");
-    if (!cn || !cn.available) {
-      $("#where-all").innerHTML = '<p class="none">Country numbers aren’t switched on yet. They appear after the next update to the data service.</p>';
-      $("#where-apps").innerHTML = "";
+  // One block: the per-app cards and the "All apps together" estimate.
+  function renderWhere(kind, data) {
+    var K = GEO[kind];
+    $(K.box).setAttribute("aria-busy", "false");
+    var hint = $(K.hint), el = $(K.all);
+    if (!data || !data.available) {
+      if (kind === "states") hint.textContent = K.defaultHint;
+      el.innerHTML = '<p class="none">' + K.unavailable + "</p>";
+      $(K.apps).innerHTML = "";
       return;
     }
-    var list = cn.platforms || [];
-    $("#where-apps").innerHTML = list.map(whereCard).join("");
+    var list = data.platforms || [];
+    $(K.apps).innerHTML = list.map(function (c) { return whereCard(kind, c); }).join("");
 
-    var all = cn.combined || {}, rows = all.rows || [];
-    var hint = $("#where-all-hint"), el = $("#where-all");
+    var all = data.combined || {}, rows = all.rows || [];
     var used = (all.based_on || []).map(function (b) { return b.id; });
     var withRows = list.filter(function (c) { return c.rows && c.rows.length; }).map(function (c) { return c.id; });
-    var left = PLATFORMS.map(function (p) { return p.id; }).filter(function (id) { return used.indexOf(id) < 0; });
+    var noStates = kind === "states" ? list.filter(function (c) { return c.state === "unsupported"; }).map(function (c) { return c.id; }) : [];
+    var left = PLATFORMS.map(function (p) { return p.id; }).filter(function (id) { return used.indexOf(id) < 0 && noStates.indexOf(id) < 0; });
     if (!rows.length) {
-      hint.textContent = "Your top countries across every app that shares them.";
-      el.innerHTML = '<p class="none">' + (withRows.length
-        ? "Nothing to combine yet: " + esc(listNames(withRows)) + " shared countries but no follower count to weigh them by."
-        : "Nothing to combine yet. This fills in as soon as one app shares its countries.") + "</p>";
+      hint.textContent = K.defaultHint;
+      el.innerHTML = '<p class="none">' + (withRows.length ? "Nothing to combine yet: " + esc(listNames(withRows)) + K.cantCombine : K.nothingYet) + "</p>";
       return;
     }
-    hint.textContent = "An estimate: each app’s countries are weighted by how many followers it has, then added up. " +
-      (used.indexOf("youtube") >= 0 ? "YouTube counts where views come from, because it doesn’t share subscribers by country. " : "") +
-      "Based on " + listNames(used) + (left.length ? "; " + listNames(left) + " " + (left.length === 1 ? "isn’t" : "aren’t") + " included yet." : ".");
-    var html = whereRows(rows, "All apps together: estimated followers by country", function (r) {
+    hint.textContent = K.estimate + (used.indexOf("youtube") >= 0 ? K.ytEstimate : "") +
+      "Based on " + listNames(used) + (left.length ? "; " + listNames(left) + " " + (left.length === 1 ? "isn’t" : "aren’t") + " included yet" : "") +
+      (noStates.length ? (left.length ? "; " : ". ") + listNames(noStates) + " doesn’t share states." : ".");
+    var html = whereRows(rows, K.allLabel, function (r) {
       var e = r.estimate; var about = e < 1 ? "under 1 follower" : "about " + n(Math.round(e)) + " " + plural(Math.round(e), "follower");
       return { bar: r.share, num: sharePct(r.share), unit: about };
     });
     var tails = [];
-    if (all.more_countries) tails.push("+ " + n(all.more_countries) + " more " + (all.more_countries === 1 ? "country" : "countries") + " (" + sharePct(all.more_share) + ")");
-    if (all.unknown_share) tails.push(sharePct(all.unknown_share) + " in countries the apps don’t list");
+    if (all[K.more]) tails.push(moreLine(all[K.more], K, sharePct(all.more_share)));
+    if (kind === "countries" && all.unknown_share) tails.push(sharePct(all.unknown_share) + " in countries the apps don’t list");
     if (tails.length) html += '<p class="where-more">' + esc(tails.join(" · ")) + "</p>";
-    el.innerHTML = html;
-  }
-
-  /* ---------- US states (same section, narrowed to the United States) ---------- */
-  var STATES_WHERE = {
-    youtube: { basis: "Where your US views come from, last 28 days", unit: "view",
-      needs: "YouTube’s state report needs the same one-time owner sign-in as its country report (see DEPLOY.md). Your other numbers aren’t affected." },
-    instagram: { basis: "US followers by state, from your top cities", unit: "follower", needs: WHERE.instagram.needs },
-    facebook: { basis: "US Page followers by state, from your top cities", unit: "follower", needs: WHERE.facebook.needs },
-    tiktok: { basis: "", unit: "follower", needs: "" }
-  };
-
-  function statesLoading() {
-    $("#where-states").setAttribute("aria-busy", "true");
-    $("#states-all").innerHTML = '<div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:55%"></div>';
-    $("#states-apps").innerHTML = PLATFORMS.map(function (p) {
-      return '<article class="channel where-card loading-card"><div class="channel-head"><h4 class="channel-name">' + esc(p.name) + '</h4></div><div class="skel"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></article>';
-    }).join("");
-  }
-  function statesError(message) {
-    $("#where-states").setAttribute("aria-busy", "false");
-    $("#states-all").innerHTML = '<p class="none">' + esc(message) + "</p>";
-    $("#states-apps").innerHTML = PLATFORMS.map(function (p) { return whereOffCard(p, "off", "Couldn’t load", "The data service did not answer. Try again in a minute.", "", "h4"); }).join("");
-  }
-
-  function stateCard(c) {
-    var meta = PLATFORM_BY_ID[c.id] || { id: c.id, name: cap(c.id) };
-    var w = STATES_WHERE[c.id] || { basis: "Audience by state", unit: "follower", needs: "" };
-    var f = c.followers, min = (state.platforms && state.platforms.countries && state.platforms.countries.min_followers) || 100;
-    var have = f == null ? "" : " (you have " + n(f) + ")";
-    var when = checkedLine(c);
-    var foot = when ? '<p class="where-checked">' + esc(when) + "</p>" : "";
-    var off = function (st, title, sub) { return whereOffCard(meta, st, title, sub, st === "not_connected" || st === "pending" || st === "unsupported" ? "" : foot, "h4"); };
-    var cities = c.cities && c.cities.total ? c.cities : null;
-
-    if (c.state === "unsupported") return off(c.state, "Not shared", "TikTok Studio shows countries only, not US states.");
-    if (c.state === "not_connected") return off(c.state, "Not connected yet", w.needs);
-    if (c.state === "pending") return off(c.state, "Not checked yet", "Set up. States arrive with the next morning check; tap Refresh now to check sooner.");
-    if (c.state === "below_threshold") {
-      if (c.id === "instagram") return off(c.state, "Not yet", "Instagram shares follower cities once you reach " + n(min) + " followers" + have + ".");
-      return off(c.state, "Not yet", "Facebook shares follower cities once your Page reaches " + n(min) + " followers" + have + ".");
-    }
-    if (c.state === "empty") {
-      if (c.id === "youtube") return off(c.state, "No states yet", "YouTube hasn’t reported any US states for the last 28 days. It hides states with only a few views.");
-      if (c.id === "facebook" && !f) return off(c.state, "No followers yet", "States show up here once people follow the Page.");
-      if (cities) return off(c.state, "No US states yet", "None of your top " + n(cities.total) + " " + (cities.total === 1 ? "city" : "cities") + " on " + meta.name + " are in the US yet.");
-      return off(c.state, "No US states yet", meta.name + " didn’t share any cities at the last check.");
-    }
-    var problem = c.state === "reconnect"
-      ? "YouTube’s permission was removed or ran out. Sign in again to bring the state report back (steps in DEPLOY.md)."
-      : c.state === "error" ? "The last check didn’t work" + (c.error ? ": " + c.error : ".") : "";
-    if (!(c.rows && c.rows.length)) {
-      if (!problem) return off(c.state, "No US states yet", meta.name + " didn’t share any states at the last check.");
-      return off(c.state, c.state === "reconnect" ? "Needs a new sign-in" : "Couldn’t check", problem);
-    }
-
-    var html = '<article class="channel where-card" data-platform="' + meta.id + '" data-state="' + esc(c.state) + '"><div class="channel-head"><h4 class="channel-name">' + esc(meta.name) +
-      '</h4><p class="where-basis">' + esc(w.basis) + "</p></div>";
-    if (problem) html += '<p class="where-alert" role="note">' + esc(problem + " Showing the list from " + dayLabel(c.day) + ".") + "</p>";
-    html += whereRows(c.rows, meta.name + ": " + w.basis, function (r) {
-      if (c.id === "youtube") {
-        return { bar: r.value, num: n(r.value), unit: plural(r.value, "view") + " · " + sharePct(r.share), sub: r.minutes != null ? n(r.minutes) + " " + plural(r.minutes, "minute") + " watched" : "" };
-      }
-      return { bar: r.value, num: n(r.value), unit: plural(r.value, "follower") + " · " + sharePct(r.share) };
-    });
-    if (c.more_states) html += '<p class="where-more">+ ' + n(c.more_states) + " more " + (c.more_states === 1 ? "state" : "states") + " (" + esc(n(c.more_value) + " " + plural(c.more_value, w.unit)) + ")</p>";
-    var notes = [];
-    if (c.id === "youtube") notes.push("YouTube hides states with only a few views, so these add up to less than your US views.");
-    if (cities) notes.push("Based on your top " + n(cities.total) + " " + (cities.total === 1 ? "city" : "cities") + " on " + meta.name + ", " + n(cities.in_us) + " of them in the US. Followers in smaller towns aren’t counted.");
-    if (notes.length) html += '<p class="channel-note">' + esc(notes.join(" ")) + "</p>";
-    return html + foot + "</article>";
-  }
-
-  function renderStates(st) {
-    var box = $("#where-states"); box.setAttribute("aria-busy", "false");
-    var hint = $("#states-all-hint"), el = $("#states-all");
-    if (!st || !st.available) {
-      hint.textContent = "Your top US states across every app that shares them.";
-      el.innerHTML = '<p class="none">US state numbers aren’t switched on yet. They appear after the next update to the data service.</p>';
-      $("#states-apps").innerHTML = "";
-      return;
-    }
-    var list = st.platforms || [];
-    $("#states-apps").innerHTML = list.map(stateCard).join("");
-
-    var all = st.combined || {}, rows = all.rows || [];
-    var used = (all.based_on || []).map(function (b) { return b.id; });
-    var withRows = list.filter(function (c) { return c.rows && c.rows.length; }).map(function (c) { return c.id; });
-    var noStates = list.filter(function (c) { return c.state === "unsupported"; }).map(function (c) { return c.id; });
-    var left = PLATFORMS.map(function (p) { return p.id; }).filter(function (id) { return used.indexOf(id) < 0 && noStates.indexOf(id) < 0; });
-    if (!rows.length) {
-      hint.textContent = "Your top US states across every app that shares them.";
-      el.innerHTML = '<p class="none">' + (withRows.length
-        ? "Nothing to combine yet: " + esc(listNames(withRows)) + " shared states, but there’s no follower count or US share to weigh them by yet."
-        : "Nothing to combine yet. This fills in as soon as one app shares US states.") + "</p>";
-      return;
-    }
-    hint.textContent = "An estimate: each app’s states are weighted by how many US followers it has (its followers times its share in the US), then added up. " +
-      (used.indexOf("youtube") >= 0 ? "YouTube counts where US views come from. " : "") +
-      "Based on " + listNames(used) + (left.length ? "; " + listNames(left) + " " + (left.length === 1 ? "isn’t" : "aren’t") + " included yet" : "") +
-      (noStates.length ? (left.length ? "; " : ". ") + listNames(noStates) + " doesn’t share states." : ".");
-    var html = whereRows(rows, "All apps together: estimated US followers by state", function (r) {
-      var e = r.estimate; var about = e < 1 ? "under 1 follower" : "about " + n(Math.round(e)) + " " + plural(Math.round(e), "follower");
-      return { bar: r.share, num: sharePct(r.share), unit: about };
-    });
-    if (all.more_states) html += '<p class="where-more">' + esc("+ " + n(all.more_states) + " more " + (all.more_states === 1 ? "state" : "states") + " (" + sharePct(all.more_share) + ")") + "</p>";
     el.innerHTML = html;
   }
 
